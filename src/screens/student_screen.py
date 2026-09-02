@@ -117,7 +117,12 @@ def student_screen():
         img = np.array(Image.open(photo_source))
 
         with st.spinner('AI is scanning..'):
-            detected, all_ids, num_faces = predict_attendance(img)
+            try:
+                detected, all_ids, num_faces = predict_attendance(img)
+            except Exception as e:
+                st.error("⚠️ Face scanning failed due to a server error. Please try again later.")
+                st.caption(f"Error details: {e}")
+                return
 
             if num_faces == 0:
                 st.warning('Face not found!')
@@ -126,7 +131,11 @@ def student_screen():
             else:
                 if detected:
                     student_id = list(detected.keys())[0]
-                    all_students = get_all_students()
+                    try:
+                        all_students = get_all_students()
+                    except Exception:
+                        st.error("⚠️ Could not verify your identity. Database is unreachable.")
+                        return
                     student = next((s for s in all_students if s['student_id']==student_id), None)
 
                     if student:

@@ -42,8 +42,11 @@ def get_trained_model():
     X = []
     y = []
 
-
-    student_db = get_all_students()
+    try:
+        student_db = get_all_students()
+    except Exception as e:
+        st.error(f"⚠️ Could not load student data for face recognition: {e}")
+        return None
 
     if not student_db:
         return None
@@ -77,8 +80,11 @@ def predict_attendance(class_image_np):
 
     detected_student = {}
 
-
-    model_data = get_trained_model()
+    try:
+        model_data = get_trained_model()
+    except Exception as e:
+        st.error(f"⚠️ Face recognition model could not be loaded: {e}")
+        return detected_student, [], len(encodings)
 
     if not model_data:
         return detected_student, [], len(encodings)
@@ -104,3 +110,4 @@ def predict_attendance(class_image_np):
         if best_match_score <= resemblance_threshold:
             detected_student[predicted_id] = True
     return detected_student, all_students, len(encodings)
+
