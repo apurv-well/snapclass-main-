@@ -14,7 +14,7 @@ from src.pipelines.face_pipeline import predict_attendance
 from src.components.dialog_attendance_results import attendance_result_dialog
 import numpy as np
 
-from datetime import datetime
+from datetime import datetime, timezone
 
 import pandas as pd
 
@@ -157,7 +157,7 @@ def teacher_tab_take_attendance():
                 enrolled_students = enrolled_res.data
 
                 results, attendance_to_log = [], []
-                current_timestamp = datetime.now().strftime("%Y-%m-%dT%H:%M:%S")
+                current_timestamp = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S")
 
                 if not enrolled_students:
                     st.warning('No students enrolled in this course')
@@ -228,6 +228,30 @@ def teacher_tab_manage_subjects():
         st.info("NO SUBJECTS FOUND. CREATE ONE ABOVE")
 
 
+def _parse_timestamp(ts_str):
+    """Robustly parse a timestamp string from Supabase into a datetime object.
+    Handles formats like:
+      - 2026-09-11T12:30:00
+      - 2026-09-11T12:30:00.123456
+      - 2026-09-11T12:30:00+00:00
+      - 2026-09-11T12:30:00.123456+00:00
+      - 2026-09-11T12:30:00Z
+    """
+    if not ts_str:
+        return None
+    try:
+        # Replace trailing 'Z' with '+00:00' for fromisoformat compatibility
+        cleaned = ts_str.replace('Z', '+00:00')
+        return datetime.fromisoformat(cleaned)
+    except (ValueError, TypeError):
+        # Fallback: try stripping microseconds and timezone manually
+        try:
+            base = ts_str.split('.')[0].split('+')[0].split('Z')[0]
+            return datetime.strptime(base, "%Y-%m-%dT%H:%M:%S")
+        except (ValueError, TypeError):
+            return None
+
+
 def teacher_tab_attendance_records():
     st.header('Attendance Records')
 
@@ -242,10 +266,19 @@ def teacher_tab_attendance_records():
 
     for r in records:
         ts = r.get('timestamp')
+        parsed_dt = _parse_timestamp(ts)
+
+        # Group key: strip microseconds and timezone for consistent grouping
+        if parsed_dt:
+            ts_group = parsed_dt.strftime("%Y-%m-%dT%H:%M:%S")
+            display_time = parsed_dt.strftime("%Y-%m-%d %I:%M %p")
+        else:
+            ts_group = None
+            display_time = "N/A"
 
         data.append({
-            "ts_group": ts.split(".")[0] if ts else None,
-            "Time": datetime.fromisoformat(ts).strftime("%Y-%m-%d %I:%M %p") if ts else "N'A",
+            "ts_group": ts_group,
+            "Time": display_time,
             "Subject": r['subjects']['name'],
             "Subject Code":r['subjects']['subject_code'],
             "is_present": bool(r.get('is_present', False))
