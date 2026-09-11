@@ -1,9 +1,21 @@
 import streamlit as st
-
-
 from supabase import create_client, Client
 
-supabase: Client = create_client(
-    st.secrets["SUPABASE_URL"],
-    st.secrets["SUPABASE_KEY"]
-)
+
+def _init_supabase() -> Client | None:
+    """Initialize the Supabase client with error handling."""
+    try:
+        url = st.secrets.get("SUPABASE_URL")
+        key = st.secrets.get("SUPABASE_KEY")
+
+        if not url or not key:
+            st.error("⚠️ Supabase credentials are missing. Please configure SUPABASE_URL and SUPABASE_KEY in your Streamlit secrets.")
+            return None
+
+        return create_client(url, key)
+    except Exception as e:
+        st.error(f"⚠️ Failed to initialize database connection: {e}")
+        return None
+
+
+supabase: Client | None = _init_supabase()
