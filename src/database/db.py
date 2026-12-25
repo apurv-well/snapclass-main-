@@ -3,6 +3,27 @@ import bcrypt
 import streamlit as st
 
 
+class _DBErrorType:
+    """Falsy sentinel returned when a database call fails."""
+    def __bool__(self):
+        return False
+
+
+DB_ERROR = _DBErrorType()
+
+
+def _is_dns_error(error_msg: str) -> bool:
+    dns_markers = (
+        "Name or service not known",
+        "Temporary failure in name resolution",
+        "getaddrinfo failed",
+        "gaierror",
+        "Errno -2",
+        "Errno 11001",
+    )
+    return any(marker in error_msg for marker in dns_markers)
+
+
 def _safe_db_call(operation, default=None):
     """Execute a database operation with error handling.
     
@@ -17,7 +38,13 @@ def _safe_db_call(operation, default=None):
         return operation()
     except Exception as e:
         error_msg = str(e)
-        if "ConnectError" in error_msg or "ConnectionError" in error_msg:
+        if _is_dns_error(error_msg):
+            st.error(
+                "⚠️ Cannot reach the Supabase server (DNS lookup failed). "
+                "Your Supabase project may be paused or deleted, or SUPABASE_URL "
+                "in your Streamlit secrets may be incorrect."
+            )
+        elif "ConnectError" in error_msg or "ConnectionError" in error_msg:
             st.error("⚠️ Unable to connect to the database. The Supabase project may be paused or unreachable. Please check your Supabase dashboard.")
         else:
             st.error(f"⚠️ Database error: {error_msg}")
@@ -32,11 +59,11 @@ def check_pass(pwd, hashed):
 
 
 def check_teacher_exists(username):
-    # Check for unique username, returns false when username is already taken
+    # Check for unique username, returns DB_ERROR if the database is unreachable
     def _query():
         response = supabase.table("teachers").select("username").eq("username", username).execute()
         return len(response.data) > 0
-    result = _safe_db_call(_query, default=False)
+    result = _safe_db_call(_query, default=DB_ERROR)
     return result
 
 
@@ -56,7 +83,7 @@ def teacher_login(username, password):
             if check_pass(password, teacher['password']):
                 return teacher
         return None
-    return _safe_db_call(_query, default=None)
+    return _safe_db_call(_query, default=DB_ERROR)
 
 
 def get_all_students():

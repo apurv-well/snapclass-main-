@@ -5,7 +5,7 @@ from src.ui.base_layout import style_background_dashboard, style_base_layout
 from src.components.header import header_dashboard
 from src.components.footer import footer_dashboard
 from src.components.subject_card import subject_card
-from src.database.db import check_teacher_exists, create_teacher, teacher_login, get_teacher_subjects, get_attendance_for_teacher
+from src.database.db import DB_ERROR, check_teacher_exists, create_teacher, teacher_login, get_teacher_subjects, get_attendance_for_teacher
 from src.components.dialog_create_subject import create_subject_dialog
 from src.components.dialog_share_subject import share_subject_dialog
 from src.components.dialog_add_photo import add_photos_dialog
@@ -312,18 +312,21 @@ def teacher_tab_attendance_records():
 
 def login_teacher(username, password):
     if not username or not password:
-        return False
+        return "invalid"
     
     teacher = teacher_login(username, password)
+
+    if teacher is DB_ERROR:
+        return "db_error"
 
     if teacher:
         st.session_state.user_role ='teacher'
         st.session_state.teacher_data = teacher
         st.session_state.is_logged_in = True
-        return True
+        return "ok"
     
 
-    return False
+    return "invalid"
 def teacher_screen_login():
     c1, c2 = st.columns(2, vertical_alignment='center', gap='xxlarge')
     with c1:
@@ -348,12 +351,13 @@ def teacher_screen_login():
 
     with btnc1:
         if st.button('Login', icon=':material/passkey:', shortcut='control+enter', width='stretch'):
-            if login_teacher(teacher_username, teacher_pass):
+            status = login_teacher(teacher_username, teacher_pass)
+            if status == "ok":
                 st.toast("welcome back!", icon="👋")
                 import time
                 time.sleep(1)
                 st.rerun()
-            else:
+            elif status == "invalid":
                 st.error("Invalid username and password combo")
 
     with btnc2:
@@ -367,13 +371,18 @@ def teacher_screen_login():
 def register_teacher(teacher_username, teacher_name, teacher_pass, teacher_pass_confirm):
     if not teacher_username or not teacher_name or not teacher_pass:
         return False, "All Fields are required!"
-    if check_teacher_exists(teacher_username):
+    exists = check_teacher_exists(teacher_username)
+    if exists is DB_ERROR:
+        return False, "Database is unreachable. Please check your Supabase configuration and try again."
+    if exists:
         return False, "Username already taken"
     if teacher_pass != teacher_pass_confirm:
         return False, "Password doesn't match"
     
     try:
-        create_teacher(teacher_username, teacher_pass, teacher_name)
+        created = create_teacher(teacher_username, teacher_pass, teacher_name)
+        if not created:
+            return False, "Could not create account due to a database error."
         return True, "Sucessfully Created! Login Now"
     except Exception as e:
         return False, "Unexpected Error!"
