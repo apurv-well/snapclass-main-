@@ -152,7 +152,7 @@ class handler(BaseHTTPRequestHandler):
                 <div class="feature-desc">Enroll via QR code, view your attendance, and manage courses.</div>
             </div>
         </div>
-        <a href="https://snapclass.streamlit.app" class="btn-primary">
+        <a href="https://snapclass-main.streamlit.app" class="btn-primary">
             🚀 Launch SnapClass App
         </a>
         <div class="note">
